@@ -1,0 +1,13 @@
+extends layout
+
+block content
+  h1 404 - Page Not Found
+  p The page you requested could not be found.
+  
+  .error-box
+    p
+      strong Requested URL: 
+      code= url
+  
+  p
+    a(href='/') Return to home page
