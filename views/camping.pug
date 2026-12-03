@@ -3,7 +3,7 @@ html(lang="en")
   head
     meta(charset="utf-8")
     meta(name="viewport" content="width=device-width, initial-scale=1")
-    title= title || 'VibeSite'
+    title= title || 'FCSKiosk'
     style.
       * {
         box-sizing: border-box;
@@ -108,7 +108,7 @@ html(lang="en")
       }
   body
     a(class=`logo-container logo-${logoAlignment || 'left'}` href="/" aria-label=title)
-      img.logo-image(src="/config/logotext.png" alt=title || 'VibeSite')
+      img.logo-image(src="/config/logotext.png" alt=title || 'FCSKiosk')
     div.schedule-countdown(aria-live="polite")
       | Switching in 
       span#schedule-seconds —

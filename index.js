@@ -764,14 +764,14 @@ function requireAdmin(req, res, next) {
   const authorization = req.get('authorization') || '';
   const credentialsMatch = authorization.match(/^Basic\s+([^\s]+)$/i);
   if (!credentialsMatch) {
-    res.set('WWW-Authenticate', 'Basic realm="VibeSite Admin"');
+    res.set('WWW-Authenticate', 'Basic realm="FCSKiosk Admin"');
     return res.status(401).send('Authentication required.');
   }
 
   const credentials = Buffer.from(credentialsMatch[1], 'base64').toString('utf8');
   const separatorIndex = credentials.indexOf(':');
   if (separatorIndex < 0) {
-    res.set('WWW-Authenticate', 'Basic realm="VibeSite Admin"');
+    res.set('WWW-Authenticate', 'Basic realm="FCSKiosk Admin"');
     return res.status(401).send('Authentication required.');
   }
 
@@ -781,7 +781,7 @@ function requireAdmin(req, res, next) {
     !secureStringEquals(username, adminUsername)
     || !secureStringEquals(password, adminPassword)
   ) {
-    res.set('WWW-Authenticate', 'Basic realm="VibeSite Admin"');
+    res.set('WWW-Authenticate', 'Basic realm="FCSKiosk Admin"');
     return res.status(401).send('Authentication required.');
   }
 
@@ -806,7 +806,7 @@ function requireAdminCsrfToken(req, res, next) {
   if (typeof submittedToken !== 'string' || !secureStringEquals(submittedToken, cookieToken)) {
     const csrfToken = setAdminCsrfToken(req, res);
     return res.status(403).render('admin', {
-      title: 'VibeSite Admin',
+      title: 'FCSKiosk Admin',
       configJson: JSON.stringify(config, null, 2),
       csrfToken,
       error: 'Your form expired. Reload this page and try again.',
@@ -868,7 +868,7 @@ async function saveAdminConfig(updatedConfig) {
 app.get('/admin', requireAdmin, (req, res) => {
   const csrfToken = setAdminCsrfToken(req, res);
   return res.render('admin', {
-    title: 'VibeSite Admin',
+    title: 'FCSKiosk Admin',
     configJson: JSON.stringify(config, null, 2),
     csrfToken,
     saved: req.query.saved === '1',
@@ -887,7 +887,7 @@ app.post(
       updatedConfig = JSON.parse(configJson);
     } catch {
       return res.status(400).render('admin', {
-        title: 'VibeSite Admin',
+        title: 'FCSKiosk Admin',
         configJson,
         csrfToken: req.body.csrfToken,
         error: 'Configuration is not valid JSON.',
@@ -897,7 +897,7 @@ app.post(
     const validationError = validateAdminConfig(updatedConfig);
     if (validationError) {
       return res.status(400).render('admin', {
-        title: 'VibeSite Admin',
+        title: 'FCSKiosk Admin',
         configJson,
         csrfToken: req.body.csrfToken,
         error: validationError,
@@ -909,7 +909,7 @@ app.post(
     } catch (error) {
       console.error('Unable to save admin configuration:', error);
       return res.status(500).render('admin', {
-        title: 'VibeSite Admin',
+        title: 'FCSKiosk Admin',
         configJson,
         csrfToken: req.body.csrfToken,
         error: 'Unable to save the configuration. Check the server logs.',
@@ -922,7 +922,7 @@ app.post(
 
 function renderRouteIndex(res) {
   return res.render('index', {
-    title: 'VibeSite',
+    title: 'FCSKiosk',
     loadingItems: Object.values(productListReadiness).some((ready) => !ready),
     routeReadiness: productListReadiness,
   });
@@ -967,7 +967,7 @@ function renderProductNotice(req, res) {
   setProductNoticeCount(res, 0);
   logDisplayedItem(req, noticeMessage);
   return res.render('featured', {
-    title: 'VibeSite',
+    title: 'FCSKiosk',
     mediaPath: null,
     mediaName: noticeMessage,
     noticeMessage,
@@ -991,7 +991,7 @@ function requireProductList(listName) {
     }
 
     return res.status(503).render('index', {
-      title: 'VibeSite',
+      title: 'FCSKiosk',
       loadingItems: true,
       routeReadiness: productListReadiness,
     });
@@ -1289,7 +1289,7 @@ app.get('/tech', async (req, res) => {
   }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('computer', {
-    title: 'VibeSite',
+    title: 'FCSKiosk',
     computerProduct,
     duration: config.duration,
     logoAlignment,
@@ -1315,7 +1315,7 @@ app.get('/gifts', async (req, res) => {
   }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('gifts', {
-    title: 'VibeSite',
+    title: 'FCSKiosk',
     giftProduct,
     duration: config.duration,
     logoAlignment,
@@ -1341,7 +1341,7 @@ app.get('/camping', async (req, res) => {
   }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('camping', {
-    title: 'VibeSite',
+    title: 'FCSKiosk',
     campingProduct,
     duration: config.duration,
     logoAlignment,
@@ -1371,7 +1371,7 @@ app.get('/tactical', async (req, res) => {
   }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('tactical', {
-    title: 'VibeSite',
+    title: 'FCSKiosk',
     tacticalProduct,
     duration: config.duration,
     logoAlignment,
@@ -1401,7 +1401,7 @@ app.get('/featured', async (req, res) => {
 
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('featured', {
-    title: 'VibeSite',
+    title: 'FCSKiosk',
     mediaPath,
     mediaName,
     noticeMessage,
@@ -1451,7 +1451,7 @@ function scheduleDailyProductRefresh() {
 
 function startServer() {
   app.listen(port, () => {
-    console.log(`VibeSite is running at http://localhost:${port}`);
+    console.log(`FCSKiosk is running at http://localhost:${port}`);
   });
   void loadProductLists();
   scheduleDailyProductRefresh();

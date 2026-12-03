@@ -1,4 +1,4 @@
-# VibeSite
+# FCSKiosk
 
 An Express and Pug display server for local media, store notices, and FC Surplus product slides.
 
