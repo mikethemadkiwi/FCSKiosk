@@ -1,0 +1,90 @@
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title
+    style.
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 2rem;
+        background: #101820;
+        color: #f4f7f9;
+        font: 1rem/1.5 sans-serif;
+      }
+
+      main {
+        width: min(100%, 70rem);
+        margin: 0 auto;
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+
+      .message {
+        padding: 0.75rem 1rem;
+        border-radius: 0.25rem;
+      }
+
+      .error {
+        background: #512525;
+        color: #ffe1e1;
+      }
+
+      .success {
+        background: #19432d;
+        color: #d7ffe6;
+      }
+
+      label {
+        display: block;
+        margin: 1.5rem 0 0.5rem;
+        font-weight: 700;
+      }
+
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 65vh;
+        padding: 1rem;
+        border: 1px solid #52616b;
+        border-radius: 0.25rem;
+        background: #080d11;
+        color: #f4f7f9;
+        font: 0.95rem/1.5 ui-monospace, monospace;
+        resize: vertical;
+      }
+
+      button {
+        margin-top: 1rem;
+        padding: 0.7rem 1.1rem;
+        border: 0;
+        border-radius: 0.25rem;
+        background: #00a6a6;
+        color: #fff;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 700;
+      }
+
+      .help {
+        color: #c3ced4;
+      }
+  body
+    main
+      h1 VibeSite configuration
+      p.help Edit the JSON below and save to update the running configuration.
+      if error
+        p.message.error(role="alert")= error
+      if saved
+        p.message.success(role="status") Configuration saved.
+      form(method="post" action="/admin")
+        input(type="hidden" name="csrfToken" value=csrfToken)
+        label(for="config") config/config.json
+        textarea#config(name="config" spellcheck="false" required)= configJson
+        button(type="submit") Save configuration

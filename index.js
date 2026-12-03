@@ -1,10 +1,12 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const express = require('express');
 const config = require('./config/config.json');
 
 const app = express();
 const port = process.env.PORT || 8000;
+const configFilePath = path.join(__dirname, 'config', 'config.json');
 const featuredPageUrl = 'https://www.fcsurplus.ca/shopping/featured.asp';
 const computerCategoryUrl = 'https://www.fcsurplus.ca/shopping/products/c376-computer-equipment/';
 const giftCategoryUrl = 'https://www.fcsurplus.ca/shopping/products/c529-gift-seasonal/';
@@ -19,9 +21,13 @@ const tacticalCategories = [
     url: 'https://www.fcsurplus.ca/shopping/products/c486-airsoft-bb-pellet-paintball/',
   },
 ];
+
 const featuredImageRequestConcurrency = 4;
 const productPageRequestTimeout = 30000;
 const productPageRequestRetryDelay = 1000;
+const productNoticeInterval = 5;
+const productNoticeCountCookie = 'productDisplaysSinceNotice';
+
 let featuredProducts = [];
 let computerProducts = [];
 const computerProductDetails = new Map();
@@ -226,7 +232,7 @@ async function resolveFeaturedProductImages(products) {
   return resolvedProducts;
 }
 
-async function loadFeaturedProducts() {
+async function loadFeaturedProducts(imageWarnings) {
   try {
     const response = await fetch(featuredPageUrl, {
       signal: AbortSignal.timeout(15000),
@@ -239,6 +245,7 @@ async function loadFeaturedProducts() {
     featuredProducts = await filterProductsWithLoadableImages(
       await resolveFeaturedProductImages(products),
       'featured',
+      imageWarnings,
     );
     console.log(`Loaded ${featuredProducts.length} featured products`);
   } catch (error) {
@@ -246,7 +253,7 @@ async function loadFeaturedProducts() {
   }
 }
 
-async function filterProductsWithLoadableImages(products, listName) {
+async function filterProductsWithLoadableImages(products, listName, imageWarnings) {
   const imageIsLoadable = new Array(products.length).fill(false);
   const imageFailureCounts = new Map();
   let nextProductIndex = 0;
@@ -297,7 +304,7 @@ async function filterProductsWithLoadableImages(products, listName) {
     const failureSummary = [...imageFailureCounts]
       .map(([reason, count]) => `${count} ${reason}`)
       .join('; ');
-    console.warn(
+    imageWarnings.push(
       `Removed ${removedCount} ${listName} products with unavailable images (${failureSummary})`,
     );
   }
@@ -605,15 +612,16 @@ async function fetchTacticalProducts() {
   return products;
 }
 
-async function loadComputerProducts() {
+async function loadComputerProducts(imageWarnings) {
   computerProducts = await filterProductsWithLoadableImages(
     await fetchComputerProducts(),
     'computer',
+    imageWarnings,
   );
   console.log(`Loaded ${computerProducts.length} computer products`);
 }
 
-async function resolveProductsForDisplay(products, productDetailsCache, listName) {
+async function resolveProductsForDisplay(products, productDetailsCache, listName, imageWarnings) {
   const productsWithDetails = new Array(products.length);
   const detailFailureCounts = new Map();
   let nextProductIndex = 0;
@@ -649,33 +657,46 @@ async function resolveProductsForDisplay(products, productDetailsCache, listName
     const failureSummary = [...detailFailureCounts]
       .map(([reason, count]) => `${count} ${reason}`)
       .join('; ');
-    console.warn(
+    imageWarnings.push(
       `Removed ${unresolvedCount} ${listName} products whose display images could not be resolved (${failureSummary})`,
     );
   }
   return resolvedProducts;
 }
 
-async function loadGiftProducts() {
+async function loadGiftProducts(imageWarnings) {
   giftProducts = await filterProductsWithLoadableImages(
-    await resolveProductsForDisplay(await fetchGiftProducts(), giftProductDetails, 'gift'),
+    await resolveProductsForDisplay(
+      await fetchGiftProducts(),
+      giftProductDetails,
+      'gift',
+      imageWarnings,
+    ),
     'gift',
+    imageWarnings,
   );
   console.log(`Loaded ${giftProducts.length} gift products`);
 }
 
-async function loadCampingProducts() {
+async function loadCampingProducts(imageWarnings) {
   campingProducts = await filterProductsWithLoadableImages(
-    await resolveProductsForDisplay(await fetchCampingProducts(), campingProductDetails, 'camping'),
+    await resolveProductsForDisplay(
+      await fetchCampingProducts(),
+      campingProductDetails,
+      'camping',
+      imageWarnings,
+    ),
     'camping',
+    imageWarnings,
   );
   console.log(`Loaded ${campingProducts.length} camping products`);
 }
 
-async function loadTacticalProducts() {
+async function loadTacticalProducts(imageWarnings) {
   tacticalProducts = await filterProductsWithLoadableImages(
     await fetchTacticalProducts(),
     'tactical',
+    imageWarnings,
   );
   console.log(`Loaded ${tacticalProducts.length} tactical products`);
 }
@@ -726,11 +747,235 @@ app.set('views', path.join(__dirname, 'views'));
 app.use('/media', express.static(path.join(__dirname, 'media')));
 app.use('/config', express.static(path.join(__dirname, 'config')));
 
+function secureStringEquals(value, expected) {
+  const valueHash = crypto.createHash('sha256').update(value).digest();
+  const expectedHash = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(valueHash, expectedHash);
+}
+
+function requireAdmin(req, res, next) {
+  const adminUsername = process.env.ADMIN_USERNAME;
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminUsername || !adminPassword) {
+    return res.status(503).send('Admin access is not configured on this server.');
+  }
+
+  res.set('Cache-Control', 'no-store');
+  const authorization = req.get('authorization') || '';
+  const credentialsMatch = authorization.match(/^Basic\s+([^\s]+)$/i);
+  if (!credentialsMatch) {
+    res.set('WWW-Authenticate', 'Basic realm="VibeSite Admin"');
+    return res.status(401).send('Authentication required.');
+  }
+
+  const credentials = Buffer.from(credentialsMatch[1], 'base64').toString('utf8');
+  const separatorIndex = credentials.indexOf(':');
+  if (separatorIndex < 0) {
+    res.set('WWW-Authenticate', 'Basic realm="VibeSite Admin"');
+    return res.status(401).send('Authentication required.');
+  }
+
+  const username = credentials.slice(0, separatorIndex);
+  const password = credentials.slice(separatorIndex + 1);
+  if (
+    !secureStringEquals(username, adminUsername)
+    || !secureStringEquals(password, adminPassword)
+  ) {
+    res.set('WWW-Authenticate', 'Basic realm="VibeSite Admin"');
+    return res.status(401).send('Authentication required.');
+  }
+
+  return next();
+}
+
+function setAdminCsrfToken(req, res) {
+  const csrfToken = crypto.randomBytes(32).toString('hex');
+  res.cookie('adminCsrfToken', csrfToken, {
+    httpOnly: true,
+    maxAge: 60 * 60 * 1000,
+    sameSite: 'strict',
+    secure: req.secure,
+    path: '/admin',
+  });
+  return csrfToken;
+}
+
+function requireAdminCsrfToken(req, res, next) {
+  const cookieToken = getCookieValue(req, 'adminCsrfToken') || '';
+  const submittedToken = req.body?.csrfToken;
+  if (typeof submittedToken !== 'string' || !secureStringEquals(submittedToken, cookieToken)) {
+    const csrfToken = setAdminCsrfToken(req, res);
+    return res.status(403).render('admin', {
+      title: 'VibeSite Admin',
+      configJson: JSON.stringify(config, null, 2),
+      csrfToken,
+      error: 'Your form expired. Reload this page and try again.',
+    });
+  }
+
+  return next();
+}
+
+function validateAdminConfig(updatedConfig) {
+  if (!updatedConfig || typeof updatedConfig !== 'object' || Array.isArray(updatedConfig)) {
+    return 'Configuration must be a JSON object.';
+  }
+  if (!Number.isFinite(updatedConfig.duration) || updatedConfig.duration <= 0) {
+    return 'duration must be a positive number.';
+  }
+  if (typeof updatedConfig.useSchedule !== 'boolean') {
+    return 'useSchedule must be true or false.';
+  }
+  if (!Array.isArray(updatedConfig.schedule)
+    || !updatedConfig.schedule.every((item) => typeof item === 'string')) {
+    return 'schedule must be an array of strings.';
+  }
+  if (
+    !Array.isArray(updatedConfig.noticeMsgs)
+    || updatedConfig.noticeMsgs.length === 0
+    || !updatedConfig.noticeMsgs.every(
+      (message) => typeof message === 'string' && message.trim().length > 0,
+    )
+  ) {
+    return 'noticeMsgs must contain at least one non-empty message.';
+  }
+
+  return null;
+}
+
+async function saveAdminConfig(updatedConfig) {
+  const temporaryPath = `${configFilePath}.${process.pid}.${crypto.randomBytes(8).toString('hex')}.tmp`;
+  await fs.writeFile(temporaryPath, `${JSON.stringify(updatedConfig, null, 2)}\n`, {
+    flag: 'wx',
+  });
+  try {
+    await fs.rename(temporaryPath, configFilePath);
+  } catch (error) {
+    try {
+      await fs.unlink(temporaryPath);
+    } catch (cleanupError) {
+      if (cleanupError.code !== 'ENOENT') {
+        console.error('Unable to remove temporary admin config file:', cleanupError);
+      }
+    }
+    throw error;
+  }
+
+  Object.keys(config).forEach((key) => delete config[key]);
+  Object.assign(config, updatedConfig);
+}
+
+app.get('/admin', requireAdmin, (req, res) => {
+  const csrfToken = setAdminCsrfToken(req, res);
+  return res.render('admin', {
+    title: 'VibeSite Admin',
+    configJson: JSON.stringify(config, null, 2),
+    csrfToken,
+    saved: req.query.saved === '1',
+  });
+});
+
+app.post(
+  '/admin',
+  requireAdmin,
+  express.urlencoded({ extended: false, limit: '64kb' }),
+  requireAdminCsrfToken,
+  async (req, res) => {
+    const configJson = typeof req.body?.config === 'string' ? req.body.config : '';
+    let updatedConfig;
+    try {
+      updatedConfig = JSON.parse(configJson);
+    } catch {
+      return res.status(400).render('admin', {
+        title: 'VibeSite Admin',
+        configJson,
+        csrfToken: req.body.csrfToken,
+        error: 'Configuration is not valid JSON.',
+      });
+    }
+
+    const validationError = validateAdminConfig(updatedConfig);
+    if (validationError) {
+      return res.status(400).render('admin', {
+        title: 'VibeSite Admin',
+        configJson,
+        csrfToken: req.body.csrfToken,
+        error: validationError,
+      });
+    }
+
+    try {
+      await saveAdminConfig(updatedConfig);
+    } catch (error) {
+      console.error('Unable to save admin configuration:', error);
+      return res.status(500).render('admin', {
+        title: 'VibeSite Admin',
+        configJson,
+        csrfToken: req.body.csrfToken,
+        error: 'Unable to save the configuration. Check the server logs.',
+      });
+    }
+
+    return res.redirect(303, '/admin?saved=1');
+  },
+);
+
 function renderRouteIndex(res) {
   return res.render('index', {
     title: 'VibeSite',
     loadingItems: Object.values(productListReadiness).some((ready) => !ready),
     routeReadiness: productListReadiness,
+  });
+}
+
+function logDisplayedItem(req, itemName) {
+  if (itemName) {
+    console.log(`Displayed "${itemName}" to client ${req.ip}`);
+  }
+}
+
+function getCookieValue(req, name) {
+  const cookie = req.headers.cookie
+    ?.split(';')
+    .map((value) => value.trim())
+    .find((value) => value.startsWith(`${name}=`));
+  return cookie?.slice(name.length + 1);
+}
+
+function getProductNoticeCount(req) {
+  const count = Number(getCookieValue(req, productNoticeCountCookie));
+  return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+}
+
+function setProductNoticeCount(res, count) {
+  res.cookie(productNoticeCountCookie, String(count), {
+    httpOnly: true,
+    maxAge: 365 * 24 * 60 * 60 * 1000,
+    sameSite: 'lax',
+    path: '/',
+  });
+}
+
+function renderProductNotice(req, res) {
+  if (!Array.isArray(config.noticeMsgs) || config.noticeMsgs.length === 0) {
+    throw new Error('No notice messages are configured');
+  }
+
+  const noticeMessage = config.noticeMsgs[
+    Math.floor(Math.random() * config.noticeMsgs.length)
+  ];
+  setProductNoticeCount(res, 0);
+  logDisplayedItem(req, noticeMessage);
+  return res.render('featured', {
+    title: 'VibeSite',
+    mediaPath: null,
+    mediaName: noticeMessage,
+    noticeMessage,
+    mediaType: 'notice',
+    featuredProduct: null,
+    isWebcam: false,
+    logoAlignment: Math.random() < 0.5 ? 'left' : 'right',
+    duration: config.duration,
   });
 }
 
@@ -865,11 +1110,7 @@ async function getSelectedMediaPath(folder, selectedIndex) {
 }
 
 function getScheduleIndex(req) {
-  const scheduleIndexCookie = req.headers.cookie
-    ?.split(';')
-    .map((cookie) => cookie.trim())
-    .find((cookie) => cookie.startsWith('scheduleIndex='));
-  const parsedIndex = Number.parseInt(scheduleIndexCookie?.slice('scheduleIndex='.length), 10);
+  const parsedIndex = Number.parseInt(getCookieValue(req, 'scheduleIndex'), 10);
 
   return Number.isSafeInteger(parsedIndex) && parsedIndex >= 0 ? parsedIndex : 0;
 }
@@ -911,6 +1152,20 @@ async function getRandomMediaPath(scheduleIndex) {
       name: 'features',
       mediaType: 'features',
       mediaPaths: [featuredPageUrl],
+    });
+  }
+
+  if (
+    config.useSchedule
+    && Array.isArray(config.schedule)
+    && config.schedule.includes('notice')
+    && Array.isArray(config.noticeMsgs)
+    && config.noticeMsgs.length > 0
+  ) {
+    availableFolders.push({
+      name: 'notice',
+      mediaType: 'notice',
+      mediaPaths: config.noticeMsgs,
     });
   }
 
@@ -963,11 +1218,15 @@ async function getRandomMediaPath(scheduleIndex) {
       if (scheduledFolder) {
         const selectedIndex = Math.floor(Math.random() * scheduledFolder.mediaPaths.length);
         const selectedSourcePath = scheduledFolder.mediaPaths[selectedIndex];
-        const mediaPath = await getSelectedMediaPath(scheduledFolder, selectedIndex);
+        const noticeMessage = scheduledFolder.name === 'notice' ? selectedSourcePath : null;
+        const mediaPath = noticeMessage
+          ? null
+          : await getSelectedMediaPath(scheduledFolder, selectedIndex);
         const featuredProduct = scheduledFolder.name === 'featured'
           ? scheduledFolder.products[selectedIndex]
           : null;
-        const mediaName = featuredProduct?.name
+        const mediaName = noticeMessage
+          ?? featuredProduct?.name
           ?? (scheduledFolder.name === 'features'
           ? 'Featured products'
           : scheduledFolder.name === 'webcams'
@@ -976,6 +1235,7 @@ async function getRandomMediaPath(scheduleIndex) {
         return {
           mediaPath,
           mediaName,
+          noticeMessage,
           mediaType: scheduledFolder.mediaType,
           featuredProduct,
           isWebcam: scheduledFolder.name === 'webcams',
@@ -988,16 +1248,21 @@ async function getRandomMediaPath(scheduleIndex) {
   const selectedFolder = availableFolders[Math.floor(Math.random() * availableFolders.length)];
   const selectedIndex = Math.floor(Math.random() * selectedFolder.mediaPaths.length);
   const selectedSourcePath = selectedFolder.mediaPaths[selectedIndex];
-  const mediaPath = await getSelectedMediaPath(selectedFolder, selectedIndex);
+  const noticeMessage = selectedFolder.name === 'notice' ? selectedSourcePath : null;
+  const mediaPath = noticeMessage
+    ? null
+    : await getSelectedMediaPath(selectedFolder, selectedIndex);
   const featuredProduct = selectedFolder.name === 'featured'
     ? selectedFolder.products[selectedIndex]
     : null;
   return {
     mediaPath,
-    mediaName: featuredProduct?.name
+    mediaName: noticeMessage
+      ?? featuredProduct?.name
       ?? (selectedFolder.name === 'webcams'
         ? path.posix.basename(new URL(selectedSourcePath).pathname)
         : decodeURIComponent(path.basename(mediaPath))),
+    noticeMessage,
     mediaType: selectedFolder.mediaType,
     featuredProduct,
     isWebcam: selectedFolder.name === 'webcams',
@@ -1006,6 +1271,11 @@ async function getRandomMediaPath(scheduleIndex) {
 }
 
 app.get('/tech', async (req, res) => {
+  const productNoticeCount = getProductNoticeCount(req);
+  if (productNoticeCount >= productNoticeInterval) {
+    return renderProductNotice(req, res);
+  }
+
   const products = await getComputerProducts();
   const selectedProduct = products.length > 0
     ? products[Math.floor(Math.random() * products.length)]
@@ -1013,6 +1283,10 @@ app.get('/tech', async (req, res) => {
   const computerProduct = selectedProduct
     ? await getProductForDisplay(selectedProduct, computerProductDetails)
     : null;
+  logDisplayedItem(req, computerProduct?.name);
+  if (computerProduct) {
+    setProductNoticeCount(res, productNoticeCount + 1);
+  }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('computer', {
     title: 'VibeSite',
@@ -1023,6 +1297,11 @@ app.get('/tech', async (req, res) => {
 });
 
 app.get('/gifts', async (req, res) => {
+  const productNoticeCount = getProductNoticeCount(req);
+  if (productNoticeCount >= productNoticeInterval) {
+    return renderProductNotice(req, res);
+  }
+
   const products = await getGiftProducts();
   const selectedProduct = products.length > 0
     ? products[Math.floor(Math.random() * products.length)]
@@ -1030,6 +1309,10 @@ app.get('/gifts', async (req, res) => {
   const giftProduct = selectedProduct
     ? await getProductForDisplay(selectedProduct, giftProductDetails)
     : null;
+  logDisplayedItem(req, giftProduct?.name);
+  if (giftProduct) {
+    setProductNoticeCount(res, productNoticeCount + 1);
+  }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('gifts', {
     title: 'VibeSite',
@@ -1040,6 +1323,11 @@ app.get('/gifts', async (req, res) => {
 });
 
 app.get('/camping', async (req, res) => {
+  const productNoticeCount = getProductNoticeCount(req);
+  if (productNoticeCount >= productNoticeInterval) {
+    return renderProductNotice(req, res);
+  }
+
   const products = await getCampingProducts();
   const selectedProduct = products.length > 0
     ? products[Math.floor(Math.random() * products.length)]
@@ -1047,6 +1335,10 @@ app.get('/camping', async (req, res) => {
   const campingProduct = selectedProduct
     ? await getProductForDisplay(selectedProduct, campingProductDetails)
     : null;
+  logDisplayedItem(req, campingProduct?.name);
+  if (campingProduct) {
+    setProductNoticeCount(res, productNoticeCount + 1);
+  }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('camping', {
     title: 'VibeSite',
@@ -1061,6 +1353,11 @@ app.get('/', (req, res) => {
 });
 
 app.get('/tactical', async (req, res) => {
+  const productNoticeCount = getProductNoticeCount(req);
+  if (productNoticeCount >= productNoticeInterval) {
+    return renderProductNotice(req, res);
+  }
+
   const products = await getTacticalProducts();
   const selectedProduct = products.length > 0
     ? products[Math.floor(Math.random() * products.length)]
@@ -1068,6 +1365,10 @@ app.get('/tactical', async (req, res) => {
   const tacticalProduct = selectedProduct
     ? await getProductForDisplay(selectedProduct, tacticalProductDetails)
     : null;
+  logDisplayedItem(req, tacticalProduct?.name);
+  if (tacticalProduct) {
+    setProductNoticeCount(res, productNoticeCount + 1);
+  }
   const logoAlignment = Math.random() < 0.5 ? 'left' : 'right';
   res.render('tactical', {
     title: 'VibeSite',
@@ -1081,12 +1382,13 @@ app.get('/featured', async (req, res) => {
   const {
     mediaPath,
     mediaName,
+    noticeMessage,
     mediaType,
     featuredProduct,
     isWebcam,
     nextScheduleIndex,
   } = await getRandomMediaPath(getScheduleIndex(req));
-  // console.log(`Selected media: ${mediaName}`);
+  logDisplayedItem(req, mediaName);
 
   if (nextScheduleIndex !== null) {
     res.cookie('scheduleIndex', String(nextScheduleIndex), {
@@ -1102,6 +1404,7 @@ app.get('/featured', async (req, res) => {
     title: 'VibeSite',
     mediaPath,
     mediaName,
+    noticeMessage,
     mediaType,
     featuredProduct,
     isWebcam,
@@ -1111,7 +1414,7 @@ app.get('/featured', async (req, res) => {
 });
 
 function loadProductList(listName, loadProducts, reason) {
-  void loadProducts()
+  return loadProducts()
     .catch((error) => {
       console.error(`Unable to load ${listName} products during ${reason}:`, error);
     })
@@ -1120,12 +1423,16 @@ function loadProductList(listName, loadProducts, reason) {
     });
 }
 
-function loadProductLists(reason = 'startup') {
-  loadProductList('featured', loadFeaturedProducts, reason);
-  loadProductList('computer', loadComputerProducts, reason);
-  loadProductList('gifts', loadGiftProducts, reason);
-  loadProductList('camping', loadCampingProducts, reason);
-  loadProductList('tactical', loadTacticalProducts, reason);
+async function loadProductLists(reason = 'startup') {
+  const imageWarnings = [];
+  await Promise.all([
+    loadProductList('featured', () => loadFeaturedProducts(imageWarnings), reason),
+    loadProductList('computer', () => loadComputerProducts(imageWarnings), reason),
+    loadProductList('gifts', () => loadGiftProducts(imageWarnings), reason),
+    loadProductList('camping', () => loadCampingProducts(imageWarnings), reason),
+    loadProductList('tactical', () => loadTacticalProducts(imageWarnings), reason),
+  ]);
+  imageWarnings.forEach((warning) => console.warn(warning));
 }
 
 function scheduleDailyProductRefresh() {

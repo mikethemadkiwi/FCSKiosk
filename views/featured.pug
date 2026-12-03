@@ -155,6 +155,20 @@ html(lang="en")
         font-size: 1.5rem;
       }
 
+      .notice-message {
+        max-width: 24ch;
+        max-height: calc(100vh - 6rem);
+        max-height: calc(100dvh - 6rem);
+        margin: 0;
+        padding: 1.5rem;
+        overflow-y: auto;
+        border-radius: 0.5rem;
+        background: rgb(0 0 0 / 75%);
+        color: #fff;
+        font: 700 clamp(2rem, 5.5vw, 5rem)/1.2 sans-serif;
+        text-align: center;
+      }
+
       .no-media-message {
         color: #fff;
         font: 1.25rem/1.5 sans-serif;
@@ -173,15 +187,17 @@ html(lang="en")
       }
   body
     div.background-layer(aria-hidden="true")
-    if mediaType === 'featured'
+    if mediaType === 'featured' || mediaType === 'notice'
       a(class=`logo-container logo-${logoAlignment}` href="/" aria-label=title)
         img.logo-image(src="/config/logotext.png" alt=title)
     div.schedule-countdown(aria-live="polite")
       | Switching in 
       span#schedule-seconds —
       |  seconds
-    main.media-stage(aria-label="Media display" data-media-path=mediaPath data-media-name=mediaName data-duration=duration)
-      if mediaPath
+    main.media-stage(aria-label="Media display" data-media-path=mediaPath data-media-name=mediaName data-media-type=mediaType data-duration=duration)
+      if mediaType === 'notice'
+        article.notice-message= noticeMessage
+      else if mediaPath
         if mediaType === 'featured'
           article.featured-product
             img.featured-product-image(src=featuredProduct.image alt=featuredProduct.name)
@@ -278,5 +294,7 @@ html(lang="en")
         startCountdown(duration);
       } else {
         startCountdown(duration);
-        console.warn(`No media present, reloading in ${duration} seconds`);
+        if (mediaStage.dataset.mediaType !== 'notice') {
+          console.warn(`No media present, reloading in ${duration} seconds`);
+        }
       }
