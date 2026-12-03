@@ -83,3 +83,12 @@ Unavailable local media folders are skipped; if no media is available, `/feature
 - `/api/featured-products`, `/api/tech-products`, `/api/gift-products`, `/api/camping-products`, and `/api/tactical-products` return product data as JSON.
 - Product lists load at startup, refresh daily at 6 a.m. server-local time, and omit products without usable images.
 - Display requests log the client's IP address and the item shown.
+
+## Kiosk mode (Windows)
+
+Start the server with `npm start`, then launch the browser; substitute your server address and port if needed.
+
+- Edge: `msedge --kiosk http://localhost:8000 --edge-kiosk-type=fullscreen`
+- Chrome: `chrome --kiosk http://localhost:8000`
+- Firefox: `firefox --kiosk http://localhost:8000`
+- Brave: `brave --kiosk http://localhost:8000`
