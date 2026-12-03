@@ -84,7 +84,7 @@ Unavailable local media folders are skipped; if no media is available, `/feature
 - Product lists load at startup, refresh daily at 6 a.m. server-local time, and omit products without usable images.
 - Display requests log the client's IP address and the item shown.
 
-## Kiosk mode (Windows)
+## Kiosk mode
 
 Start the server with `npm start`, then launch the browser; substitute your server address and port if needed.
 
@@ -92,3 +92,5 @@ Start the server with `npm start`, then launch the browser; substitute your serv
 - Chrome: `chrome --kiosk http://localhost:8000`
 - Firefox: `firefox --kiosk http://localhost:8000`
 - Brave: `brave --kiosk http://localhost:8000`
+
+Browser command names can vary by Linux distribution.
