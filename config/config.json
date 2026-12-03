@@ -1,0 +1,28 @@
+{
+  "duration": 15,
+  "useSchedule": true,
+  "schedule": [
+    "webcam",
+    "featured",
+    "featured",
+    "featured",
+    "featured",
+    "images",
+    "featured",
+    "featured",
+    "featured",
+    "featured",
+    "featured",
+    "webcam",
+    "featured",
+    "featured",
+    "featured",
+    "featured",
+    "images",
+    "featured",
+    "featured",
+    "featured",
+    "featured",
+    "featured"
+  ]
+}

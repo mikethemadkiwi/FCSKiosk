@@ -1,190 +1,57 @@
-# VibeSSite - HTTP & HTTPS Express Server
+# VibeSite
 
-A Node.js web server built with Express and Pug that serves content over both HTTP and HTTPS protocols.
+A simple Node.js web server using Express and Pug.
 
-## Features
+## Run locally
 
-- ✅ **Dual Protocol Support**: Runs on both HTTP and HTTPS simultaneously
-- ✅ **Express.js Framework**: Fast, flexible web application framework
-- ✅ **Pug Templating**: Clean, intuitive HTML templating engine
-- ✅ **SSL/TLS Certificates**: Self-signed certificates for local HTTPS development
-- ✅ **Multiple Routes**: Home, Info, and Secure pages
-- ✅ **Professional Styling**: Modern gradient design with responsive layout
-- ✅ **Error Handling**: 404 and error page templates
-
-## Project Structure
-
-```
-vibesite/
-├── server.js                 # Main server file
-├── generate-certs.js         # SSL certificate generator
-├── package.json              # Project dependencies
-├── views/                    # Pug templates
-│   ├── layout.pug           # Base layout template
-│   ├── index.pug            # Home page
-│   ├── info.pug             # Server info page
-│   ├── secure.pug           # Secure page
-│   ├── 404.pug              # 404 error page
-│   └── error.pug            # Error page template
-├── public/                   # Static files
-│   └── styles.css           # CSS styles
-└── certs/                   # SSL certificates (auto-generated)
-    ├── server.key           # Private key
-    └── server.crt           # Certificate
-```
-
-## Quick Start
-
-### 1. Install Dependencies
-```bash
+```sh
 npm install
-```
-
-### 2. Generate SSL Certificates
-```bash
-npm run generate-certs
-```
-
-### 3. Start the Server
-```bash
 npm start
 ```
 
-### 4. Access the Server
-- **HTTP**: http://localhost:3000
-- **HTTPS**: https://localhost:3443
-
-## Prerequisites
-
-- **Node.js** (v14 or higher)
-- **npm** or **yarn**
-- **OpenSSL** (for certificate generation)
-
-## Setup Instructions
-
-### Installation
-
-1. **Clone or navigate to project**:
-   ```bash
-   cd vibesite
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Generate SSL certificates** (required for HTTPS):
-   ```bash
-   npm run generate-certs
-   ```
-
-## Running the Server
-
-### Production mode:
-```bash
-npm start
-```
-
-### Development mode (auto-reload):
-```bash
-npm run dev
-```
-
-## Available Routes
-
-| Route | Description |
-|-------|-------------|
-| `/` | Home page with feature list |
-| `/info` | Server connection information |
-| `/secure` | Protocol and security status |
-| `/*` (404) | Custom 404 error page |
-
-## Accessing the Server
-
-### HTTP (No certificate warnings)
-- [http://localhost:3000](http://localhost:3000)
-- [http://localhost:3000/info](http://localhost:3000/info)
-- [http://localhost:3000/secure](http://localhost:3000/secure)
-
-### HTTPS (Self-signed, may show warnings)
-- [https://localhost:3443](https://localhost:3443)
-- [https://localhost:3443/info](https://localhost:3443/info)
-- [https://localhost:3443/secure](https://localhost:3443/secure)
-
-**Note**: For HTTPS, your browser will show a certificate warning (expected with self-signed certs). Click "Advanced" → "Proceed" to continue.
+Open [http://localhost:3000](http://localhost:3000) for the route index. Set
+the `PORT` environment variable to use a different port. Open `/featured` for
+the scheduled media display. Open `/tech` to display a random,
+non-discontinued product with its SKU from the Computer Equipment categories.
+Open `/gifts` to display a random product from the Gifts & Seasonal category.
+Open `/camping` to display a random product from Camping Gear.
+The server starts accepting requests immediately; while product lists load,
+the homepage refreshes every five seconds and each display route becomes
+available as soon as its own list is ready.
+Open `/tactical` to display a random product from the Military Surplus and
+Airsoft/BB/Pellet/Paintball categories.
 
 ## Configuration
 
-### Custom Ports
+Edit `config/config.json` to set the image and no-media display duration in
+seconds, enable or disable the media selection schedule, and set the folder
+order. When `useSchedule` is enabled, each page load advances to the next
+available folder in `schedule`; a random file is chosen from that folder.
+Repeated folders are separate schedule entries. Add `features` to display the
+original FC Surplus featured page in an iframe, or `webcams` to show a random
+locally saved, freshly fetched image from the three active FC Surplus webcams.
+Webcam snapshots are written to `media/webcams/` and refreshed when selected if
+the local copy is more than five minutes old. The singular `webcam` is also
+accepted.
+Add `featured` to display a random featured product with its image and price.
+When disabled, the server randomly selects an available media folder and file.
+Featured, tech, gift, camping, and tactical product lists are fetched when the
+server starts and refreshed daily at 6 a.m. server-local time. They are
+available as JSON at `/api/featured-products`,
+`/api/tech-products`, `/api/gift-products`, `/api/camping-products`, and
+`/api/tactical-products`.
+Products with unavailable images are omitted. Each list includes the product
+name, category, SKU, price, and image URL.
 
-```bash
-HTTP_PORT=8000 HTTPS_PORT=8443 npm start
-```
+## Media
 
-**Windows (PowerShell)**:
-```powershell
-$env:HTTP_PORT=8000; $env:HTTPS_PORT=8443; npm start
-```
+Put image files in `media/images/` and video files in `media/videos/`. The
+selected item displays fullscreen. Images display for the configured duration
+after loading; videos autoplay and the page reloads when playback ends. Media
+is served at the matching `/media/` URL.
 
-## Technologies Used
+The background and logo images are stored in `config/` and served under `/config`.
+The logo is randomly aligned to the left or right on each page load.
 
-- **Express.js** - Web framework
-- **Pug** - HTML templating
-- **Node.js HTTPS** - Built-in SSL/TLS support
-- **OpenSSL** - Certificate generation
-
-## Troubleshooting
-
-### OpenSSL Not Found
-- **Windows**: Install from [OpenSSL](https://slproweb.com/products/Win32OpenSSL.html)
-- **macOS**: `brew install openssl`
-- **Linux**: `apt-get install openssl`
-
-### Port Already In Use
-```bash
-HTTP_PORT=3001 HTTPS_PORT=3444 npm start
-```
-
-### npm install Fails
-Try clearing npm cache:
-```bash
-npm cache clean --force
-npm install
-```
-
-## Project Files
-
-- **server.js** - Main server with HTTP/HTTPS support
-- **generate-certs.js** - CLI tool to generate SSL certificates
-- **views/** - Pug templates for all pages
-- **public/** - Static assets
-- **certs/** - SSL certificates (auto-generated)
-
-## Extending the Project
-
-### Add New Routes
-```javascript
-// In server.js
-app.get('/newpage', (req, res) => {
-  res.render('newpage', { title: 'New Page' });
-});
-```
-
-### Create New Templates
-```pug
-// views/newpage.pug
-extends layout
-
-block content
-  h1 New Page
-  p Content here
-```
-
-## License
-
-ISC - Feel free to use for your projects!
-
----
-
-**Enjoy your VibeSSite!** 🎉
+If there are no image or video files, the page displays "No media present" and
+reloads after the configured duration.

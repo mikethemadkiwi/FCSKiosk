@@ -1,0 +1,164 @@
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title || 'VibeSite'
+    style.
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        background: linear-gradient(rgb(0 177 183) 0%, rgb(0 153 153) 48%, rgb(0 114 124) 100%);
+        color: #fff;
+        font-family: sans-serif;
+      }
+
+      .logo-container {
+        position: fixed;
+        top: 1rem;
+        left: 1rem;
+      }
+
+      .logo-right {
+        right: 1rem;
+        left: auto;
+      }
+
+      .logo-image {
+        display: block;
+        width: auto;
+        max-width: 35vw;
+        height: 3rem;
+        object-fit: contain;
+      }
+
+      main {
+        display: grid;
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+        padding: 5rem 2rem 4.5rem;
+        place-items: center;
+        text-align: center;
+      }
+
+      .gift-product {
+        display: flex;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+      }
+
+      .gift-product-image {
+        flex: 1 1 0;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        object-fit: contain;
+      }
+
+      .gift-product-details {
+        padding: 0.75rem 1rem;
+        border-radius: 0.25rem;
+        background: rgb(0 0 0 / 75%);
+        text-align: center;
+      }
+
+      .gift-product-details h1,
+      .gift-product-details p {
+        margin: 0;
+        font-size: 1rem;
+        line-height: 1.4;
+      }
+
+      .gift-product-details p {
+        margin-top: 0.25rem;
+      }
+
+      .gift-product-details .gift-product-price {
+        font-size: 1.5rem;
+        font-weight: bold;
+      }
+
+      .schedule-countdown {
+        position: fixed;
+        right: 1rem;
+        bottom: 1rem;
+        z-index: 999;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.25rem;
+        background: rgb(0 0 0 / 70%);
+        color: #fff;
+        font: 0.875rem/1.25 sans-serif;
+      }
+  body
+    a(class=`logo-container logo-${logoAlignment || 'left'}` href="/" aria-label=title)
+      img.logo-image(src="/config/logotext.png" alt=title || 'VibeSite')
+    div.schedule-countdown(aria-live="polite")
+      | Switching in 
+      span#schedule-seconds —
+      |  seconds
+    main.gifts-display(data-duration=duration)
+      if giftProduct
+        article.gift-product
+          img.gift-product-image(src=giftProduct.image alt=giftProduct.name)
+          div.gift-product-details
+            h1= giftProduct.name
+            if giftProduct.sku
+              p= 'SKU: ' + giftProduct.sku
+            if giftProduct.category
+              p= giftProduct.category
+            p.gift-product-price= giftProduct.price
+      else
+        p Gift products are not currently available.
+    script.
+      const display = document.querySelector('.gifts-display');
+      const countdown = document.querySelector('#schedule-seconds');
+      const duration = Number(display.dataset.duration);
+      const image = document.querySelector('.gift-product-image');
+      let countdownStarted = false;
+
+      const startCountdown = () => {
+        if (countdownStarted) {
+          return;
+        }
+        countdownStarted = true;
+        const deadline = Date.now() + duration * 1000;
+        let intervalId;
+        const updateCountdown = () => {
+          const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+          countdown.textContent = remaining;
+          if (remaining === 0) {
+            window.clearInterval(intervalId);
+            window.location.reload();
+          }
+        };
+
+        intervalId = window.setInterval(updateCountdown, 250);
+        updateCountdown();
+      };
+
+      if (image) {
+        image.addEventListener('load', startCountdown, { once: true });
+        image.addEventListener('error', startCountdown, { once: true });
+        if (image.complete && image.naturalWidth > 0) {
+          startCountdown();
+        }
+      } else {
+        startCountdown();
+      }

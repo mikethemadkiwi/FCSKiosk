@@ -1,10 +1,128 @@
-extends layout
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    if loadingItems
+      meta(http-equiv="refresh" content="5")
+    title= title || 'VibeSite'
+    style.
+      * {
+        box-sizing: border-box;
+      }
 
-block content
-  h1 AI made this.  
-  .container
-    section
-      h2 Links:
-        ul
-          li this works
-  
+      body {
+        min-height: 100vh;
+        margin: 0;
+        padding: 2rem;
+        background: linear-gradient(rgb(0 177 183) 0%, rgb(0 153 153) 48%, rgb(0 114 124) 100%);
+        color: #fff;
+        font-family: sans-serif;
+      }
+
+      main {
+        width: min(100%, 48rem);
+        margin: 0 auto;
+      }
+
+      h1 {
+        margin: 0 0 1.5rem;
+      }
+
+      .route-list {
+        display: grid;
+        gap: 1rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .route-list li {
+        padding: 1rem;
+        border-radius: 0.25rem;
+        background: rgb(0 0 0 / 65%);
+      }
+
+      .route-list a {
+        color: #fff;
+        font-size: 1.25rem;
+        font-weight: bold;
+      }
+
+      .route-list p {
+        margin: 0.5rem 0 0;
+      }
+
+      .route-pending {
+        color: #ddd;
+      }
+
+      .loading-message {
+        margin: 0 0 1.5rem;
+      }
+  body
+    main
+      h1 Routes
+      if loadingItems
+        p.loading-message Loading items. Routes will become available as their lists finish loading.
+      ul.route-list
+        li
+          if routeReadiness.featured
+            a(href="/featured") Featured display
+          else
+            span.route-pending Featured display — Loading items
+          p Scheduled media display, including featured products including updated snapshots from store webcams.
+        li
+          if routeReadiness.computer
+            a(href="/tech") Computer display
+          else
+            span.route-pending Computer display — Loading items
+          p Random products from the Electronics category.
+        li
+          if routeReadiness.gifts
+            a(href="/gifts") Gifts display
+          else
+            span.route-pending Gifts display — Loading items
+          p Random products from Gifts & Seasonal.
+        li
+          if routeReadiness.camping
+            a(href="/camping") Camping display
+          else
+            span.route-pending Camping display — Loading items
+          p Random products from Camping Gear.
+        li
+          if routeReadiness.tactical
+            a(href="/tactical") Tactical display
+          else
+            span.route-pending Tactical display — Loading items
+          p Random products from Military Surplus and Airsoft/BB/Pellet/Paintball.
+        li
+          if routeReadiness.featured
+            a(href="/api/featured-products") Featured products JSON
+          else
+            span.route-pending Featured products JSON — Loading items
+          p Product names, prices, SKUs, categories, and images.
+        li
+          if routeReadiness.computer
+            a(href="/api/tech-products") Tech products JSON
+          else
+            span.route-pending Tech products JSON — Loading items
+          p Computer Equipment product list.
+        li
+          if routeReadiness.gifts
+            a(href="/api/gift-products") Gift products JSON
+          else
+            span.route-pending Gift products JSON — Loading items
+          p Gifts & Seasonal product list.
+        li
+          if routeReadiness.camping
+            a(href="/api/camping-products") Camping products JSON
+          else
+            span.route-pending Camping products JSON — Loading items
+          p Camping Gear product list.
+        li
+          if routeReadiness.tactical
+            a(href="/api/tactical-products") Tactical products JSON
+          else
+            span.route-pending Tactical products JSON — Loading items
+          p Military Surplus and Airsoft/BB/Pellet/Paintball product list.

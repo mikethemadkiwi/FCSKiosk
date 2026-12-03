@@ -1,0 +1,270 @@
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= title || 'VibeSite'
+    style.
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      html {
+        background: #000;
+      }
+
+      body {
+        position: relative;
+        isolation: isolate;        
+      }
+
+      .background-layer {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(rgb(0, 177, 183) 0%, rgb(0, 153, 153) 48%, rgb(0, 153, 153) 48%, rgb(0, 114, 124) 100%);
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: cover;
+        pointer-events: none;
+      }
+
+      .logo-container {
+        position: fixed;
+        top: 1rem;
+        z-index: 999;
+      }
+
+      .logo-left {
+        left: 1rem;
+      }
+
+      .logo-right {
+        right: 1rem;
+      }
+
+      .logo-image {
+        display: block;
+        width: auto;
+        max-width: 35vw;
+        height: 3rem;
+        object-fit: contain;
+      }
+
+      .media-stage {
+        display: grid;
+        width: 96%;
+        min-height: 100vh;
+        min-height: 100dvh;
+        margin: 0 auto;
+        padding: 2vh 0;
+        padding: 2dvh 0;
+        place-items: center;
+        overflow: hidden;
+      }
+
+      .media-item {
+        width: 100%;
+        max-height: 96vh;
+        max-height: 96dvh;
+        object-fit: contain;
+      }
+
+      .webcam-image-container {
+        position: relative;
+        width: 100%;
+      }
+
+      .webcam-image-container .media-item {
+        display: block;
+      }
+
+      .webcam-image-caption {
+        position: absolute;
+        bottom: 1rem;
+        left: 50%;
+        max-width: calc(100% - 2rem);
+        padding: 0.5rem 0.75rem;
+        transform: translateX(-50%);
+        border-radius: 0.25rem;
+        background: rgb(0 0 0 / 75%);
+        color: #ff3b30;
+        font: 1.75rem/1.4 sans-serif;
+        text-align: center;
+      }
+
+      .feature-frame {
+        width: 100%;
+        height: 96vh;
+        height: 96dvh;
+        border: 0;
+        background: #fff;
+      }
+
+      .featured-product {
+        display: flex;
+        width: 100%;
+        height: 96vh;
+        height: 96dvh;
+        min-height: 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1rem;
+        color: #fff;
+        text-align: center;
+      }
+
+      .featured-product-image {
+        flex: 1 1 0;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        object-fit: contain;
+      }
+
+      .featured-product-details {
+        padding: 0.75rem 1rem;
+        border-radius: 0.25rem;
+        background: rgb(0 0 0 / 75%);
+        font: 1rem/1.4 sans-serif;
+      }
+
+      .featured-product-details h2,
+      .featured-product-details p {
+        margin: 0;
+      }
+
+      .featured-product-details p {
+        margin-top: 0.25rem;
+        font-weight: bold;
+      }
+
+      .featured-product-details .featured-product-category {
+        font-weight: normal;
+      }
+
+      .featured-product-details .featured-product-price {
+        font-size: 1.5rem;
+      }
+
+      .no-media-message {
+        color: #fff;
+        font: 1.25rem/1.5 sans-serif;
+      }
+
+      .schedule-countdown {
+        position: fixed;
+        right: 1rem;
+        bottom: 1rem;
+        z-index: 999;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.25rem;
+        background: rgb(0 0 0 / 70%);
+        color: #fff;
+        font: 0.875rem/1.25 sans-serif;
+      }
+  body
+    div.background-layer(aria-hidden="true")
+    if mediaType === 'featured'
+      a(class=`logo-container logo-${logoAlignment}` href="/" aria-label=title)
+        img.logo-image(src="/config/logotext.png" alt=title)
+    div.schedule-countdown(aria-live="polite")
+      | Switching in 
+      span#schedule-seconds —
+      |  seconds
+    main.media-stage(aria-label="Media display" data-media-path=mediaPath data-media-name=mediaName data-duration=duration)
+      if mediaPath
+        if mediaType === 'featured'
+          article.featured-product
+            img.featured-product-image(src=featuredProduct.image alt=featuredProduct.name)
+            div.featured-product-details
+              h2= featuredProduct.name
+              if featuredProduct.sku
+                p= 'SKU: ' + featuredProduct.sku
+              if featuredProduct.category
+                p.featured-product-category= featuredProduct.category
+              p.featured-product-price= featuredProduct.price
+        else if mediaType === 'features'
+          iframe.feature-frame(src=mediaPath title=mediaName)
+        else if mediaType === 'video'
+          video.media-item(playsinline preload="auto")
+            source(src=mediaPath)
+        else if isWebcam
+          div.webcam-image-container
+            img.media-item(src=mediaPath alt="")
+            p.webcam-image-caption 5 Min Snapshot From Our Store Cameras!
+        else
+          img.media-item(src=mediaPath alt="")
+      else
+        p.no-media-message No media present
+    script.
+      const mediaStage = document.querySelector('.media-stage');
+      const duration = Number(mediaStage.dataset.duration);
+      const countdown = document.querySelector('#schedule-seconds');
+      console.log(`Selected media: ${mediaStage.dataset.mediaName}`);
+      const image = document.querySelector('.media-stage img');
+      const video = document.querySelector('.media-stage video');
+      const featureFrame = document.querySelector('.media-stage iframe');
+
+      const startCountdown = (seconds) => {
+        const deadline = Date.now() + seconds * 1000;
+        let intervalId;
+        const updateCountdown = () => {
+          const remainingSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+          countdown.textContent = remainingSeconds;
+          if (remainingSeconds === 0) {
+            window.clearInterval(intervalId);
+            window.location.reload();
+          }
+        };
+
+        intervalId = window.setInterval(updateCountdown, 250);
+        updateCountdown();
+      };
+
+      if (image) {
+        image.addEventListener('load', () => startCountdown(duration), { once: true });
+        if (image.complete && image.naturalWidth > 0) {
+          startCountdown(duration);
+        }
+      } else if (video) {
+        video.addEventListener('ended', () => window.location.reload(), { once: true });
+        const updateVideoCountdown = () => {
+          if (Number.isFinite(video.duration)) {
+            countdown.textContent = Math.max(0, Math.ceil(video.duration - video.currentTime));
+          }
+        };
+        video.addEventListener('loadedmetadata', updateVideoCountdown);
+        video.addEventListener('timeupdate', updateVideoCountdown);
+        video.addEventListener('durationchange', updateVideoCountdown);
+
+        const startPlayback = () => {
+          video.muted = false;
+          video.volume = 1;
+          const playback = video.play();
+          if (playback) {
+            playback.catch((error) => {
+              console.error('Unable to autoplay selected video:', error);
+            });
+          }
+        };
+
+        if (video.readyState >= 2) {
+          startPlayback();
+        } else {
+          video.addEventListener('loadeddata', startPlayback, { once: true });
+        }
+      } else if (featureFrame) {
+        startCountdown(duration);
+      } else {
+        startCountdown(duration);
+        console.warn(`No media present, reloading in ${duration} seconds`);
+      }
