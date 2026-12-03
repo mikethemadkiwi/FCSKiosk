@@ -214,6 +214,10 @@ html(lang="en")
       const video = document.querySelector('.media-stage video');
       const featureFrame = document.querySelector('.media-stage iframe');
 
+      const reloadAfterImageError = () => {
+        window.setTimeout(() => window.location.reload(), 1000);
+      };
+
       const startCountdown = (seconds) => {
         const deadline = Date.now() + seconds * 1000;
         let intervalId;
@@ -231,9 +235,17 @@ html(lang="en")
       };
 
       if (image) {
-        image.addEventListener('load', () => startCountdown(duration), { once: true });
-        if (image.complete && image.naturalWidth > 0) {
-          startCountdown(duration);
+        const handleImageLoad = () => {
+          if (image.naturalWidth > 0) {
+            startCountdown(duration);
+          } else {
+            reloadAfterImageError();
+          }
+        };
+        image.addEventListener('load', handleImageLoad, { once: true });
+        image.addEventListener('error', reloadAfterImageError, { once: true });
+        if (image.complete) {
+          handleImageLoad();
         }
       } else if (video) {
         video.addEventListener('ended', () => window.location.reload(), { once: true });

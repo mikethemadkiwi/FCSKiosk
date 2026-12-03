@@ -133,6 +133,10 @@ html(lang="en")
       const image = document.querySelector('.camping-product-image');
       let countdownStarted = false;
 
+      const reloadAfterImageError = () => {
+        window.setTimeout(() => window.location.reload(), 1000);
+      };
+
       const startCountdown = () => {
         if (countdownStarted) {
           return;
@@ -154,10 +158,17 @@ html(lang="en")
       };
 
       if (image) {
-        image.addEventListener('load', startCountdown, { once: true });
-        image.addEventListener('error', startCountdown, { once: true });
-        if (image.complete && image.naturalWidth > 0) {
-          startCountdown();
+        const handleImageLoad = () => {
+          if (image.naturalWidth > 0) {
+            startCountdown();
+          } else {
+            reloadAfterImageError();
+          }
+        };
+        image.addEventListener('load', handleImageLoad, { once: true });
+        image.addEventListener('error', reloadAfterImageError, { once: true });
+        if (image.complete) {
+          handleImageLoad();
         }
       } else {
         startCountdown();
